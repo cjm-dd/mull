@@ -1,5 +1,6 @@
 use crate::{
-    CoverageFilter, FilePathFilter, GitDiffFilter, ManualFilter, MutantFilter, MutationRangesFilter,
+    CoverageFilter, ExcludeMutantsFilter, FilePathFilter, GitDiffFilter, ManualFilter,
+    MutantFilter, MutationRangesFilter,
 };
 use mull_core::diag_warning;
 use mull_core::diagnostics::MullDiagnostics;
@@ -40,7 +41,9 @@ pub struct FilterChainConfig<'a> {
     pub include_paths: &'a [String],
     /// Exclude path patterns (regex)
     pub exclude_paths: &'a [String],
-    /// Enable file path and mutation ranges filter debug output
+    /// Patterns (regex) of mutant identifiers to skip
+    pub exclude_mutants: &'a [String],
+    /// Enable the debug output of the exclude-mutants, file path and mutation ranges filters
     pub debug_filepath: bool,
 }
 
@@ -66,11 +69,21 @@ impl FilterChain {
     /// Create a filter chain from configuration
     ///
     /// Automatically adds filters based on config settings:
+    /// - ExcludeMutantsFilter: if exclude_mutants is not empty
     /// - CoverageFilter: if coverage_profile_path is provided or include_not_covered is set
     /// - GitDiffFilter: if git_diff_ref is not empty
     /// - MutationRangesFilter: if mutation_ranges is not empty
     pub fn from_config(diag: &MullDiagnostics, config: FilterChainConfig) -> Self {
         let mut chain = Self::new();
+
+        // First, so that an excluded mutant is not reported as not covered either
+        if !config.exclude_mutants.is_empty() {
+            chain.add(ExcludeMutantsFilter::new(
+                diag,
+                config.exclude_mutants,
+                config.debug_filepath,
+            ));
+        }
 
         // Add coverage filter if coverage data is available or include_not_covered is set
         if config.coverage_profile_path.is_some() || config.include_not_covered {

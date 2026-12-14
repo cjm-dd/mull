@@ -176,6 +176,27 @@ Like the path filters, ``mutationRanges`` works at both stages. ``mull-ir-fronte
 which makes the build of a large file much faster, and ``mull-runner`` only runs them.
 Combined with ``gitDiffRef``, only the mutants in both the diff and the ranges are kept.
 
+Excluding Individual Mutants
+----------------------------
+
+No test can kill a mutant that behaves exactly like the original code.
+List such mutants in ``excludeMutants`` to stop testing them:
+
+.. code-block:: yaml
+
+    excludeMutants:
+      - '^cxx_add_to_sub:.*/bss_mem\.c:243:'
+
+Each entry is a regex that Mull searches for in a mutant's identifier,
+``<mutator>:<file>:<line>:<column>:<end line>:<end column>``.
+Anchor it with ``^`` to match from the start.
+The IDE reporter prints the mutator, file, line and column of every survived mutant.
+The file is the path as the compiler saw it, often an absolute one, hence the ``.*/`` above.
+The example excludes every ``cxx_add_to_sub`` mutant on line 243 of ``bss_mem.c``.
+An invalid pattern is ignored with a warning.
+Only ``mull-runner`` reads ``excludeMutants``. Changing it needs no rebuild.
+An excluded mutant does not show up in the results, not even as not covered.
+
 Code Coverage Filter
 --------------------
 

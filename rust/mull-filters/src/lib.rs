@@ -1,4 +1,5 @@
 mod coverage_filter;
+mod exclude_mutants_filter;
 mod file_ranges;
 mod filepath_filter;
 mod filter_chain;
@@ -8,6 +9,7 @@ mod mutation_ranges_filter;
 mod mutator_groups;
 
 pub use coverage_filter::{has_coverage, CoverageFilter};
+pub use exclude_mutants_filter::ExcludeMutantsFilter;
 pub use filepath_filter::FilePathFilter;
 pub use filter_chain::{FilterChain, FilterChainConfig, FilterDecision, FilterResult};
 pub use git_diff_filter::GitDiffFilter;
@@ -87,6 +89,8 @@ pub fn filter_mutants(
         enable_manual_filter: config.enable_manual_filter,
         include_paths: &config.include_paths,
         exclude_paths: &config.exclude_paths,
+        // The frontends build every mutant, mull-runner skips the excluded ones
+        exclude_mutants: &[],
         debug_filepath: config.debug_filepath,
     };
 

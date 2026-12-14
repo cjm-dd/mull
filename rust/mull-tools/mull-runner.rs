@@ -328,6 +328,7 @@ fn main() {
             enable_manual_filter: false,
             include_paths: &config.include_paths,
             exclude_paths: &config.exclude_paths,
+            exclude_mutants: &config.exclude_mutants,
             debug_filepath: config.debug.filters,
         },
     );

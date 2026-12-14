@@ -1,0 +1,14 @@
+mull-runner skips the mutants whose identifiers match excludeMutants. An invalid pattern is ignored with a warning.
+
+RUN: cd %S && env MULL_CONFIG=%S/mull.yml %clang_cc %sysroot %pass_mull_ir_frontend -g -grecord-command-line sample.c -o test.exe
+RUN: cd %S && unset TERM; env MULL_CONFIG=%S/mull.yml %mull_runner --ide-reporter-show-killed ./test.exe 2>&1 | %filecheck %s --dump-input=fail --check-prefix=CHECK-ALL
+RUN: cd %S && unset TERM; env MULL_CONFIG=%S/exclude.yml %mull_runner --ide-reporter-show-killed ./test.exe 2>&1 | %filecheck %s --dump-input=fail --check-prefix=CHECK
+
+CHECK-ALL-DAG:{{.*}}sample.c:2:12: warning: Killed: Replaced + with - [cxx_add_to_sub]
+CHECK-ALL-DAG:{{.*}}sample.c:6:12: warning: Killed: Replaced - with + [cxx_sub_to_add]
+
+CHECK:[warning] Invalid regex for exclude-mutants: '(' has been ignored.
+CHECK:[info] Killed mutants (1/1):
+CHECK-NEXT:{{.*}}sample.c:6:12: warning: Killed: Replaced - with + [cxx_sub_to_add]
+CHECK-NOT:cxx_add_to_sub
+CHECK:[info] Mutation score: 100%

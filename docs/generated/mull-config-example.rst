@@ -32,6 +32,8 @@
    includePaths: []
    # File path regex patterns to exclude from mutation testing.
    excludePaths: []
+   # Regex patterns of mutants not to test, matched against each mutant's identifier, `<mutator>:<file>:<line>:<column>:<end line>:<end column>`. Applied by mull-runner.
+   excludeMutants: []
    # Git ref to diff against for incremental mutation testing.
    gitDiffRef: ""
    # Root directory of the git project.
