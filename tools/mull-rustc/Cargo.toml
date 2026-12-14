@@ -1,0 +1,20 @@
+[package]
+name = "mull-rustc"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99.1"
+publish = false
+description = "A rustc driver that compiles Mull mutants into the crates it builds"
+license = "Apache-2.0"
+
+[package.metadata.rust-analyzer]
+rustc_private = true
+
+[[bin]]
+name = "mull-rustc"
+path = "src/main.rs"
+test = false
+
+[dev-dependencies]
+object = { version = "0.40", default-features = false, features = ["read", "std"] }
+serde_json = "1"

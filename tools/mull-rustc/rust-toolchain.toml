@@ -1,0 +1,7 @@
+# The driver links the compiler's own crates, which only the rustc release they
+# come from can load. It must therefore build with the exact release that also
+# compiles the crates it mutates.
+[toolchain]
+channel = "1.99.1"
+components = ["rustc-dev", "rust-src"]
+profile = "minimal"

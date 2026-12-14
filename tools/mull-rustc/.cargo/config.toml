@@ -1,0 +1,5 @@
+# `#![feature(rustc_private)]` is the only unstable feature the driver uses. A
+# stable rustc accepts it with RUSTC_BOOTSTRAP, so the driver can pin the same
+# release as the rest of Mull's Rust.
+[env]
+RUSTC_BOOTSTRAP = "1"

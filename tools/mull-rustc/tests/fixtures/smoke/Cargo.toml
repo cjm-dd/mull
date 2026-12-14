@@ -1,0 +1,8 @@
+[package]
+name = "smoke"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace, apart from the driver's package.
+[workspace]

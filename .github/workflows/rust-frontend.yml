@@ -1,0 +1,28 @@
+name: Rust frontend
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "tools/mull-rustc/**"
+      - ".github/workflows/rust-frontend.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "tools/mull-rustc/**"
+      - ".github/workflows/rust-frontend.yml"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  mull-rustc:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools/mull-rustc
+    steps:
+      - uses: actions/checkout@v7
+      # The release and components that rust-toolchain.toml pins
+      - run: rustup toolchain install
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
