@@ -7,6 +7,7 @@ mod git_diff_filter;
 mod manual_filter;
 mod mutation_ranges_filter;
 mod mutator_groups;
+mod rust_trace_filter;
 mod shard_filter;
 
 pub use coverage_filter::{has_coverage, CoverageFilter};
@@ -17,6 +18,9 @@ pub use git_diff_filter::GitDiffFilter;
 pub use manual_filter::ManualFilter;
 pub use mutation_ranges_filter::MutationRangesFilter;
 pub use mutator_groups::{expand_mutator_groups, get_group_definitions};
+pub use rust_trace_filter::{
+    has_rust_trace, rust_mutant_hash, RustTraceFilter, RUST_MUTATOR_PREFIX,
+};
 pub use shard_filter::ShardFilter;
 
 use mull_core::diagnostics::MullDiagnostics;
@@ -95,6 +99,7 @@ pub fn filter_mutants(
         exclude_paths: &config.exclude_paths,
         // The frontends build every mutant, mull-runner skips the excluded ones
         exclude_mutants: &[],
+        rust_trace: None,
         debug_filepath: config.debug_filepath,
     };
 

@@ -4,11 +4,17 @@ on:
     branches: ["main"]
     paths:
       - "tools/mull-rustc/**"
+      # tests/runner.rs runs the mull-runner built from these
+      - "rust/**"
+      - "MODULE.bazel"
       - ".github/workflows/rust-frontend.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "tools/mull-rustc/**"
+      # tests/runner.rs runs the mull-runner built from these
+      - "rust/**"
+      - "MODULE.bazel"
       - ".github/workflows/rust-frontend.yml"
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -22,7 +28,15 @@ jobs:
         working-directory: tools/mull-rustc
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-bazel-cache
+        with:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+          PLATFORM: rust-frontend-ubuntu-26.04-x86_64
+      - run: bazel build //rust/mull-tools:mull-runner
+        working-directory: .
       # The release and components that rust-toolchain.toml pins
       - run: rustup toolchain install
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+        env:
+          MULL_RUNNER: ${{ github.workspace }}/bazel-bin/rust/mull-tools/mull-runner

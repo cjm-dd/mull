@@ -12,7 +12,9 @@ use mull_core::{
     config::RunnerCli, diag_debug, diag_error, diag_info, diag_warning,
     diagnostics::MullDiagnostics,
 };
-use mull_filters::{has_coverage, FilterChain, FilterChainConfig};
+use mull_filters::{
+    has_coverage, has_rust_trace, FilterChain, FilterChainConfig, RUST_MUTATOR_PREFIX,
+};
 use mull_state::{ExecutionResult, ExecutionState, ExecutionStatus, Mutant};
 use mull_tasks::{run_parallel_task, run_task};
 use mutant_extractor::extract_mutants;
@@ -133,6 +135,8 @@ struct MutantRun<'a> {
     capture_mutant_output: bool,
     workers: usize,
     cache: Option<&'a Cache>,
+    /// Whether the warm-up run's Rust runtime traced, and so also marks the mutants it reaches
+    check_rust_reached: bool,
 }
 
 fn run_mutants(
@@ -191,14 +195,29 @@ fn run_mutants(
                 executable,
                 args.join(" ")
             );
-            let result = run_program(
+            // The Rust runtime creates this file when a process first runs the mutant's code.
+            // A test that passes without running it has not tested the mutant.
+            let reached = (run.check_rust_reached
+                && mutant.mutator.starts_with(RUST_MUTATOR_PREFIX))
+            .then(|| temp_file_path(&format!("reached-{idx}"), "flag"));
+            let mut env = vec![(mutant.identifier.as_str(), "1")];
+            if let Some(reached) = &reached {
+                env.push(("MULL_RUST_REACHED", reached));
+            }
+            let mut result = run_program(
                 executable,
                 args,
-                &[(&mutant.identifier, "1")],
+                &env,
                 mutant_timeout,
                 run.capture_mutant_output,
             )
             .unwrap_or_else(|e| e.exit(diag, executable));
+            if let Some(reached) = &reached {
+                if result.status == ExecutionStatus::Passed && !Path::new(reached).exists() {
+                    result.status = ExecutionStatus::NotCovered;
+                }
+                let _ = std::fs::remove_file(reached);
+            }
             diag_debug!(
                 diag,
                 "[{}/{}] {} -> {}, {}ms",
@@ -281,6 +300,26 @@ fn main() {
     if let Some(raw_path) = raw_coverage_path_ref {
         warmup_env.push(("LLVM_PROFILE_FILE", raw_path));
     }
+    // The Rust runtime records here the mutants each process of the test reaches
+    let rust_trace = mutants
+        .iter()
+        .any(|mutant| mutant.mutator.starts_with(RUST_MUTATOR_PREFIX))
+        .then(|| PathBuf::from(temp_file_path("rust-trace", "d")))
+        .filter(|trace| match std::fs::create_dir(trace) {
+            Ok(()) => true,
+            Err(e) => {
+                diag_warning!(
+                    diag,
+                    "Cannot create {}, every Rust mutant will run: {}",
+                    trace.display(),
+                    e
+                );
+                false
+            }
+        });
+    if let Some(trace) = rust_trace.as_deref().and_then(Path::to_str) {
+        warmup_env.push(("MULL_RUST_TRACE", trace));
+    }
 
     let warmup = run_task(&diag, "Warm up run", || {
         run_program(
@@ -293,6 +332,17 @@ fn main() {
         .unwrap_or_else(|e| e.exit(&diag, executable))
     });
     warmup.error_on_failure(&diag, "Original test failed (warmup run)");
+    let rust_trace = rust_trace.filter(|trace| {
+        let traced = has_rust_trace(trace);
+        if !traced {
+            diag_warning!(
+                diag,
+                "The test wrote no Rust trace, every Rust mutant will run"
+            );
+            let _ = std::fs::remove_dir_all(trace);
+        }
+        traced
+    });
 
     // Determine coverage profile path
     // llvm_profparser can parse both raw (.profraw) and indexed (.profdata) formats
@@ -330,12 +380,16 @@ fn main() {
             include_paths: &config.include_paths,
             exclude_paths: &config.exclude_paths,
             exclude_mutants: &config.exclude_mutants,
+            rust_trace: rust_trace.as_deref(),
             debug_filepath: config.debug.filters,
         },
     );
 
     let debug_filters = config.debug.filters;
     let filter_result = filter_chain.filter(mutants, &diag, debug_filters, workers);
+    if let Some(trace) = &rust_trace {
+        let _ = std::fs::remove_dir_all(trace);
+    }
 
     let filtered_mutants = filter_result.to_execute;
     let not_covered_mutants: Vec<Mutant> = filter_result
@@ -405,6 +459,7 @@ fn main() {
                     capture_mutant_output: config.capture_mutant_output,
                     workers,
                     cache: cache.as_ref(),
+                    check_rust_reached: rust_trace.is_some(),
                 };
                 state
                     .execution_results

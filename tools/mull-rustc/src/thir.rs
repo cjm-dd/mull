@@ -164,8 +164,9 @@ impl<'tcx> Rewriter<'_, 'tcx> {
 
     /// A guard `g` becomes `!mf && (mt || g)`, where `mt` forces it true and
     /// `mf` false. An active switch skips `g`, as its constant would. Unmutated,
-    /// the guard calls both switches before `g`. When an unguarded `_` arm
-    /// exists, an arm without a guard gets the guard `!m`, which deletes it.
+    /// the guard calls both switches before `g`. The trace therefore records
+    /// both. When an unguarded `_` arm exists, an arm without a guard gets the
+    /// guard `!m`, which deletes it.
     fn arms(&mut self, scrutinee: ExprId, arms: &[ArmId]) {
         let catch_all = arms.iter().any(|&arm| {
             let arm = &self.thir.arms[arm];

@@ -30,7 +30,15 @@ cargo test
 ```
 
 The tests build small crates with the driver and run their tests once per
-mutant without `mull-runner`.
+mutant without `mull-runner`. `tests/runner.rs` also runs `mull-runner` on
+them when `MULL_RUNNER` names one built from this checkout:
+
+```sh
+bazel build //rust/mull-tools:mull-runner
+MULL_RUNNER=$PWD/../../bazel-bin/rust/mull-tools/mull-runner cargo test
+```
+
+Without `MULL_RUNNER`, `tests/runner.rs` passes without running `mull-runner`.
 
 ## Using it with Cargo
 
@@ -45,10 +53,14 @@ mull-runner target/debug/deps/my_crate-0123456789abcdef
 ```
 
 Run `mull-runner` from the workspace root. Mutants name their sources by
-paths relative to it. Without coverage, `mull-runner` runs every mutant,
-including those in code that no test reaches, which then survive. Building with
-`RUSTFLAGS="-C instrument-coverage"` lets `mull-runner` skip them.
-`--include-not-covered` reports them as not covered.
+paths relative to it. The runtime tells `mull-runner` which mutants the test
+reaches, in every process the test starts. `mull-runner` skips the mutants
+that the test doesn't reach, or reports them as not covered with
+`--include-not-covered`. Rust tests need no `-C instrument-coverage` for that.
+A mutant whose test passes without running its code is reported as not
+covered, with or without `--include-not-covered`. Crates from a driver that
+predates the trace record nothing. `mull-runner` then warns and runs every
+Rust mutant.
 
 ## Using it with other build systems
 

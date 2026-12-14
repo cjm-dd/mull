@@ -1,6 +1,6 @@
 use crate::{
     CoverageFilter, ExcludeMutantsFilter, FilePathFilter, GitDiffFilter, ManualFilter,
-    MutantFilter, MutationRangesFilter, ShardFilter,
+    MutantFilter, MutationRangesFilter, RustTraceFilter, ShardFilter,
 };
 use mull_core::config::Shard;
 use mull_core::diag_warning;
@@ -46,6 +46,8 @@ pub struct FilterChainConfig<'a> {
     pub exclude_paths: &'a [String],
     /// Patterns (regex) of mutant identifiers to skip
     pub exclude_mutants: &'a [String],
+    /// Directory where the Rust runtime recorded the mutants the warm-up run reached
+    pub rust_trace: Option<&'a std::path::Path>,
     /// Enable the debug output of the shard, exclude-mutants, file path and mutation ranges filters
     pub debug_filepath: bool,
 }
@@ -74,6 +76,7 @@ impl FilterChain {
     /// Automatically adds filters based on config settings:
     /// - ShardFilter: if shard is provided
     /// - ExcludeMutantsFilter: if exclude_mutants is not empty
+    /// - RustTraceFilter: if rust_trace is provided
     /// - CoverageFilter: if coverage_profile_path is provided or include_not_covered is set
     /// - GitDiffFilter: if git_diff_ref is not empty
     /// - MutationRangesFilter: if mutation_ranges is not empty
@@ -91,6 +94,14 @@ impl FilterChain {
                 diag,
                 config.exclude_mutants,
                 config.debug_filepath,
+            ));
+        }
+
+        if let Some(trace) = config.rust_trace {
+            chain.add(RustTraceFilter::from_trace_dir(
+                trace,
+                config.include_not_covered,
+                config.debug_coverage,
             ));
         }
 
