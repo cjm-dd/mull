@@ -315,6 +315,7 @@ fn main() {
     let filter_chain = FilterChain::from_config(
         &diag,
         FilterChainConfig {
+            shard: cli.shard,
             coverage_profile_path: coverage_profile_path.as_deref(),
             object_files: &mutant_holders,
             include_not_covered: config.include_not_covered || cli.include_not_covered,

@@ -42,6 +42,9 @@
          --no-cache
              Do not reuse or record mutant results
 
+         --shard <INDEX/COUNT>
+             Run only one shard of the mutants, INDEX counting from 0. Every mutant falls into exactly one of the COUNT shards, so COUNT runners split one test's mutants
+
          --cache-path <PATH>
              Mutant results cache, can be shared between test programs. When a program changes, its killed mutants stay killed and the others run again. Defaults to a file in the temp directory per executable, test program, arguments, dynamic libraries and their contents
 

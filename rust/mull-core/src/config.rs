@@ -303,6 +303,11 @@ pub struct RunnerCli {
     #[arg(long = "no-cache", conflicts_with = "cache_path")]
     pub no_cache: bool,
 
+    /// Run only one shard of the mutants, INDEX counting from 0.
+    /// Every mutant falls into exactly one of the COUNT shards, so COUNT runners split one test's mutants.
+    #[arg(long, value_name = "INDEX/COUNT")]
+    pub shard: Option<Shard>,
+
     /// Mutant results cache, can be shared between test programs.
     /// When a program changes, its killed mutants stay killed and the others run again.
     /// Defaults to a file in the temp directory per executable, test program, arguments, dynamic libraries and their contents.
@@ -315,6 +320,43 @@ pub struct RunnerCli {
     /// Arguments passed to the test runner.
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     pub runner_args: Vec<String>,
+}
+
+/// One of `count` disjoint parts of a test's mutants, written `<index>/<count>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shard {
+    /// Counts from 0 and is less than `count`.
+    pub index: u64,
+    pub count: u64,
+}
+
+impl std::str::FromStr for Shard {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let (index, count) = value
+            .split_once('/')
+            .ok_or_else(|| format!("expected <index>/<count>, got '{value}'"))?;
+        let number = |text: &str, what: &str| {
+            // u64::from_str would also take a leading `+`
+            if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(format!("invalid shard {what} '{text}'"));
+            }
+            text.parse::<u64>()
+                .map_err(|e| format!("invalid shard {what} '{text}': {e}"))
+        };
+        let index = number(index, "index")?;
+        let count = number(count, "count")?;
+        if count == 0 {
+            return Err("the shard count must be at least 1".to_owned());
+        }
+        if index >= count {
+            return Err(format!(
+                "shard index {index} must be less than the shard count {count}"
+            ));
+        }
+        Ok(Self { index, count })
+    }
 }
 
 /// Mull: mutation testing report generator
@@ -345,5 +387,41 @@ impl HasSharedCli for RunnerCli {
 impl HasSharedCli for ReporterCli {
     fn shared(&self) -> &SharedCli {
         &self.shared
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_shard_parses_index_and_count() {
+        assert_eq!("0/4".parse(), Ok(Shard { index: 0, count: 4 }));
+        assert_eq!("3/4".parse(), Ok(Shard { index: 3, count: 4 }));
+    }
+
+    #[test]
+    fn test_shard_rejects_index_out_of_range() {
+        assert!("4/4".parse::<Shard>().is_err());
+        assert_eq!(
+            "0/0".parse::<Shard>(),
+            Err("the shard count must be at least 1".to_owned())
+        );
+    }
+
+    #[test]
+    fn test_shard_rejects_malformed_values() {
+        for value in [
+            "", "1", "1/", "/4", "a/4", "1/b", "-1/4", "+1/4", "1/+4", "1/2/3",
+        ] {
+            assert!(value.parse::<Shard>().is_err(), "{value}");
+        }
+    }
+
+    #[test]
+    fn test_runner_cli_accepts_shard() {
+        let cli = RunnerCli::try_parse_from(["mull-runner", "--shard", "1/3", "test.exe"]).unwrap();
+        assert_eq!(cli.shard, Some(Shard { index: 1, count: 3 }));
+        assert!(RunnerCli::try_parse_from(["mull-runner", "--shard", "3/3", "test.exe"]).is_err());
     }
 }

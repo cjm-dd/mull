@@ -1,7 +1,8 @@
 use crate::{
     CoverageFilter, ExcludeMutantsFilter, FilePathFilter, GitDiffFilter, ManualFilter,
-    MutantFilter, MutationRangesFilter,
+    MutantFilter, MutationRangesFilter, ShardFilter,
 };
+use mull_core::config::Shard;
 use mull_core::diag_warning;
 use mull_core::diagnostics::MullDiagnostics;
 use mull_state::{ExecutionStatus, Mutant};
@@ -17,6 +18,8 @@ pub struct FilterResult {
 
 /// Configuration for building a filter chain
 pub struct FilterChainConfig<'a> {
+    /// Only keep the mutants of this shard (None = all of them)
+    pub shard: Option<Shard>,
     /// Coverage profile path (if available)
     pub coverage_profile_path: Option<&'a str>,
     /// Object files containing coverage data
@@ -43,7 +46,7 @@ pub struct FilterChainConfig<'a> {
     pub exclude_paths: &'a [String],
     /// Patterns (regex) of mutant identifiers to skip
     pub exclude_mutants: &'a [String],
-    /// Enable the debug output of the exclude-mutants, file path and mutation ranges filters
+    /// Enable the debug output of the shard, exclude-mutants, file path and mutation ranges filters
     pub debug_filepath: bool,
 }
 
@@ -69,6 +72,7 @@ impl FilterChain {
     /// Create a filter chain from configuration
     ///
     /// Automatically adds filters based on config settings:
+    /// - ShardFilter: if shard is provided
     /// - ExcludeMutantsFilter: if exclude_mutants is not empty
     /// - CoverageFilter: if coverage_profile_path is provided or include_not_covered is set
     /// - GitDiffFilter: if git_diff_ref is not empty
@@ -76,7 +80,12 @@ impl FilterChain {
     pub fn from_config(diag: &MullDiagnostics, config: FilterChainConfig) -> Self {
         let mut chain = Self::new();
 
-        // First, so that an excluded mutant is not reported as not covered either
+        // First, so that a mutant of another shard or an excluded one is not reported as not
+        // covered either
+        if let Some(shard) = config.shard {
+            chain.add(ShardFilter::new(shard, config.debug_filepath));
+        }
+
         if !config.exclude_mutants.is_empty() {
             chain.add(ExcludeMutantsFilter::new(
                 diag,

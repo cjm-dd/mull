@@ -7,6 +7,7 @@ mod git_diff_filter;
 mod manual_filter;
 mod mutation_ranges_filter;
 mod mutator_groups;
+mod shard_filter;
 
 pub use coverage_filter::{has_coverage, CoverageFilter};
 pub use exclude_mutants_filter::ExcludeMutantsFilter;
@@ -16,6 +17,7 @@ pub use git_diff_filter::GitDiffFilter;
 pub use manual_filter::ManualFilter;
 pub use mutation_ranges_filter::MutationRangesFilter;
 pub use mutator_groups::{expand_mutator_groups, get_group_definitions};
+pub use shard_filter::ShardFilter;
 
 use mull_core::diagnostics::MullDiagnostics;
 use mull_state::Mutant;
@@ -77,6 +79,8 @@ pub fn filter_mutants(
 
     // Build filter chain
     let filter_config = FilterChainConfig {
+        // The frontends build every mutant, mull-runner picks a shard's
+        shard: None,
         coverage_profile_path: None,
         object_files: &[],
         include_not_covered: false,
